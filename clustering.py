@@ -30,7 +30,7 @@ def main(args):
     dataset = read_csv(args.dataset)
 
     # Instantiate KMeans
-    kmeans = KMeans(k=args.k, distance=args.distance, random_state=rng)
+    kmeans = KMeans(k=args.k, distance=args.distance, rng=rng)
 
     # Train the clustering model
     """YOUR CODE HERE"""
