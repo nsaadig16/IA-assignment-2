@@ -1,0 +1,10 @@
+---
+title: "IA Assignment 2"
+author: 
+    - Naïm Saadi Gallego
+    - Eduard Térmens Botanch
+---
+
+## TODO
+
+Complete the report here!
