@@ -1,0 +1,26 @@
+# Assignment 2
+
+## Supervised Learning
+
+### Decision trees
+
+- [ ] Complete the main method in `decision_tree.py`. (0.5)
+- [ ] Implement the `_iterative_build_tree_method` from the class `DecisionTreeClassifier`. (0.5)
+- [ ] Improve the classifier to consider subsets of categorical values. (0.5)
+- [ ] Incorporate the $\beta$ criterion. (0.25)
+- [ ] Implement the `_prune_tree` method from the class `DecisionTreeClassifier`. (0.75)
+
+### Naive Bayes
+
+- [ ] Complete the main method in `bayesian.py`. (0.75)
+- [ ] Implement the `fit` method for the `MultinomialNaiveBayesClassifier`. (1)
+- [ ] Implement the `predict` method for the `MultinomialNaiveBayesClassifier`. (1)
+- [ ] Improve the classifier to consider an `assumed_probability`. (0.25)
+
+## Unsupervised learning
+
+### K-Means
+
+- [ ] Complete the main method in `clustering.py`. (0.5)
+- [ ] Implement the `fit` method of the `KMeans` class. (2)
+- [ ] Improve the class to get the best result. (1)
