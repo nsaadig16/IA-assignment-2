@@ -1,9 +1,9 @@
-def read_csv(file_name):
+def read_csv(file_name, skip_headers : bool):
     table = []
     with open(file_name) as f:
         for i, line in enumerate(f):
             line = line.strip()
-            if i == 0:
+            if skip_headers and i == 0:
                 continue
             parsed = []
             for entry in line.split(","):
