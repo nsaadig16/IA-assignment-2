@@ -23,9 +23,6 @@ jobs:
 
       - name: Install Ruff
         run: pip install ruff
-
-      - name: Run Ruff Check
-        run: ruff check . --output-format=github
       
       - name: Run Ruff Check (Fix)
         run: ruff check . --fix
