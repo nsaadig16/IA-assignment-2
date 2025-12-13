@@ -5,6 +5,7 @@ from utils import read_csv
 from typing import List
 from rich import print
 
+
 class CentroidManager:
     def __init__(self, k: int, numattr: int, rng: Random) -> None:
         self.k = k
@@ -18,9 +19,7 @@ class CentroidManager:
         for _ in range(self.k):
             ctr = []
             for _ in range(num_attr):
-                ctr.append(
-                    abs(self.rng.random())
-                )  # TODO: Check max range of random num
+                ctr.append(abs(self.rng.random()))
             ctrs.append(ctr)
         return ctrs
 
@@ -73,7 +72,7 @@ class KMeans:
             X_assignments = []
 
             distance_fn = self._get_fn(self.distance)
-            cm = CentroidManager(self.k, len(observations[0]) - 1,self.rng)
+            cm = CentroidManager(self.k, len(observations[0]) - 1, self.rng)
 
             centroids = cm.generate(len(observations[0]) - 1)
             prev_assignments = []
@@ -81,17 +80,21 @@ class KMeans:
 
             while True:
                 self.log(f"[bright_magenta bold]\tIteration {iteration}[/]")
-                
+
                 # Compute the closest centroid to each point
                 for o in observations:
                     point = o[1:]
-                    closest, idx = None, -1
+                    min_distance = float("inf")
+                    closest_idx = -1
+
                     for i, c in enumerate(centroids):
                         distance = distance_fn(point, c)
-                        if closest is None or distance < distance_fn(point, closest):
-                            closest, idx = c, i
-                    X_assignments.append(idx)
-                    distances.append(distance)
+                        if distance < min_distance:
+                            min_distance = distance
+                            closest_idx = i
+
+                    X_assignments.append(closest_idx)
+                    distances.append(min_distance)
 
                 sum_distances = sum(distances)
 
@@ -118,7 +121,6 @@ class KMeans:
                 centroids = cm.mean()
                 cm.clean()
                 iteration += 1
-            #################################################
 
             if (
                 sum_distances < self.best_sum_
@@ -127,7 +129,7 @@ class KMeans:
                 self.distances_ = distances
                 self.X_assignments_ = X_assignments
                 self.best_sum_ = sum_distances
-                self.n_ = n
+                self.n_ = n + 1
             self.log(
                 f"\t\t[bright_green bold]Best sum of the distances at restart [yellow]{n + 1}[bright_green]: [blue]{format(self.best_sum_, '.2f')}"
             )
@@ -175,17 +177,24 @@ def main(args):
     kmeans.fit(dataset)
 
     # Print some metrics+
-    print(
-        f"[bold underline]Best clustering out of {args.n_restarts} restarts: [bold green]{kmeans.n_}[/]"
-    )
-    print("[bold]Distances:[/]", repr([format(i, ".2f") for i in kmeans.distances_]))
-    print("[bold]Sum of distances:[/]", format(kmeans.best_sum_, ".2f"))
-    for i in range(args.k):
-        print(
-            f"[bold]Centroid {i + 1} position:[/]",
-            repr([format(i, ".2f") for i in kmeans.centroids_[i]]),
-        )
-    print("[bold]Centroids assignments:[/]", repr(kmeans.X_assignments_))
+    match args.output:
+        case "all":
+            print(
+                f"[bold underline]Best clustering out of {args.n_restarts} restarts: [bold green]{kmeans.n_}[/]"
+            )
+            print(
+                "[bold]Distances:[/]",
+                repr([format(i, ".2f") for i in kmeans.distances_]),
+            )
+            print("[bold]Sum of distances:[/]", format(kmeans.best_sum_, ".2f"))
+            for i in range(args.k):
+                print(
+                    f"[bold]Centroid {i + 1} position:[/]",
+                    repr([format(i, ".2f") for i in kmeans.centroids_[i]]),
+                )
+            print("[bold]Centroids assignments:[/]", repr(kmeans.X_assignments_))
+        case "distance":
+            print(f"{args.k},{format(kmeans.best_sum_, '.2f')}")
 
 
 def parse_args():
@@ -213,6 +222,14 @@ def parse_args():
         help="Distance metric used by KMeans.",
     )
     parser.add_argument("--seed", type=int, default=123456, help="RNG Seed.")
+    parser.add_argument(
+        "--output",
+        "-o",
+        type=str,
+        choices=["all", "distance"],
+        default="all",
+        help="Metrics shown in the console [all|distance].",
+    )
     return parser.parse_args()
 
 

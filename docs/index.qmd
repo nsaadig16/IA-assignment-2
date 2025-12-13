@@ -5,6 +5,28 @@ author:
     - Eduard Térmens Botanch
 ---
 
-## TODO
+## K-means
 
-Complete the report here!
+```{python}
+#| echo: false
+import matplotlib.pyplot as plt
+
+k = []
+distance = []
+
+with open('../out/clustering.csv','r') as f:
+    lines = f.readlines()
+    lines = lines[1:]
+for l in lines:
+    k.append(int(l.split(",")[0].strip()))
+    distance.append(float(l.split(",")[1].strip()))
+
+plt.plot(k, distance, marker="o")
+plt.xlabel("k")
+plt.ylabel("Total distance")
+plt.title("")
+plt.grid(True)
+
+plt.show()
+
+```
