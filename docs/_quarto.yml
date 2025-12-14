@@ -17,6 +17,7 @@ format:
     linkcolor: blue
     urlcolor: blue
     fig-pos: "H"
+    cite-method: biblatex
 
 
 

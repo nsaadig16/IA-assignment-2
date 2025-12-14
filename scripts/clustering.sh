@@ -4,21 +4,33 @@ mkdir -p out
 rm -f out/clustering.csv
 output="out/clustering.csv"
 
-if [[ $# -gt 1 ]]
-then
+case $# in
+0)
+    max_k=25
+    n_restarts=100
+;;
+1)
+    max_k=$1
+    n_restarts=100
+;;
+2)
+    max_k=$1
     n_restarts=$2
-else
-    n_restarts=50  # Aumenta esto significativamente
-fi
+;;
+*)
+    echo "Too many arguments"
+    exit 1
+;;
+esac
 
-# USA LA MISMA SEMILLA PARA TODOS LOS k
 seed=123456
 
+echo "k:${max_k}, n_restarts:${n_restarts}"
 echo "Starting..."
 echo "k,distance">>${output}
-for k in $(seq 1 $1)
+for k in $(seq 1 ${max_k})
 do
-    echo "$k/$1"
+    echo "$k/${max_k}"
     python3 clustering.py --k $k --distance squared-euclidean --n-restarts ${n_restarts} --seed ${seed} -o distance datasets/unsupervised/blogdata.csv >> ${output}
 done
 echo "Finished!"

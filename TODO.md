@@ -21,6 +21,9 @@
 
 ### K-Means
 
-- [ ] Complete the main method in `clustering.py`. (0.5)
-- [ ] Implement the `fit` method of the `KMeans` class. (2)
-- [ ] Improve the class to get the best result. (1)
+- [x] Complete the main method in `clustering.py`. (0.5)
+- [x] Implement the `fit` method of the `KMeans` class. (2)
+- [x] Improve the class to get the best result. (1)
+- [ ] FIX: RNG usage
+- [ ] FIX: Centroid init
+- [ ] FIX: Final computation?

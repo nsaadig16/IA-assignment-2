@@ -3,12 +3,28 @@ title: "IA Assignment 2"
 author: 
     - Naïm Saadi Gallego
     - Eduard Térmens Botanch
+bibliography: references.bibtex
 ---
 
 ## K-means
 
+### Design choices and problems found
+
+For this implementation, we decided to create a class called `CentroidManager`, which generates the starting centroids and is also used to compute the positions of the new centroids. We also used the `rich` module to debug our code and to show the output.
+
+A critical bug that we had was storing the closest centroid but not the closest distance, just the last one computed. That caused the total distance to increase with the centroids, something mathematically impossible.
+
+### Results and the elbow method
+
+As we can see in @fig-graph, the graph shows the total distance decreasing when we increase the value for $k$, having more centroids and clearer data. We decided to use the **squared euclidean** metric for its efficiency (since it doesn't need to compute the square root). It was also useful to use the *elbow method*.
+
+The *elbow method*[@elbow] suggests that, if we plot $k$ vs WCSS *(Within-Cluster Sum of Squares)*, there is a point where increasing the value for $k$ doesn't have a meaningful impact, which can lead to **overfitting**. As we can see in @fig-graph, at $k=17$ the distance decreases very slowly, being this a good value for $k$.
+
 ```{python}
 #| echo: false
+#| label: fig-graph
+#| fig-pos: H
+#| fig-cap: "Total distance depending on $k$"
 import matplotlib.pyplot as plt
 
 k = []
@@ -23,10 +39,10 @@ for l in lines:
 
 plt.plot(k, distance, marker="o")
 plt.xlabel("k")
-plt.ylabel("Total distance")
+plt.ylabel("Total distance (squared euclidean)")
 plt.title("")
 plt.grid(True)
-
+plt.xticks(k, rotation=45) 
 plt.show()
 
 ```
