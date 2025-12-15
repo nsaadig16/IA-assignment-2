@@ -14,20 +14,23 @@ class MultinomialNaiveBayesClassifier:
         self.assumed_probability = assumed_probability
 
     def fit(self, observations, labels):
-        spam_total, total = 0, 0
-        spam_count = dict()
-        total_count = dict()
+        docs, spam_docs, spam_features = 0, 0, 0
+        spam_features_count = dict()
+        features_count = dict()
 
-        for obs, label in zip(observations,labels):
+        for obs, label in zip(observations, labels):
             if label == "spam":
-                spam_total += 1
-            total += 1
+                spam_docs += 1
+            docs += 1
 
-            for token in obs:
+            for feature in obs:
                 if label == "spam":
-                    spam_count[token] = spam_count.get(token, 0) + 1      
-                total_count = total_count.get(token, 0) + 1
-            
+                    spam_features += 1
+                    spam_features_count[feature] = spam_features_count.get(feature, 0) + 1
+                features_count[feature] = features_count.get(feature, 0) + 1
+        
+        self.docs, self.spam_docs, self.spam_features = docs, spam_docs, spam_features
+        self.spam_features_count, self.features_count = spam_features_count, features_count
         return self
 
     def predict(self, observations):
