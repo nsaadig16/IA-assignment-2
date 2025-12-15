@@ -12,8 +12,8 @@
 
 ### Naive Bayes
 
-- [ ] Complete the main method in `bayesian.py`. (0.75)
-- [ ] Implement the `fit` method for the `MultinomialNaiveBayesClassifier`. (1)
+- [x] Complete the main method in `bayesian.py`. (0.75)
+- [x] Implement the `fit` method for the `MultinomialNaiveBayesClassifier`. (1)
 - [ ] Implement the `predict` method for the `MultinomialNaiveBayesClassifier`. (1)
 - [ ] Improve the classifier to consider an `assumed_probability`. (0.25)
 
