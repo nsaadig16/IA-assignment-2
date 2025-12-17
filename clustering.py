@@ -49,7 +49,7 @@ class KMeans:
         n_restarts: int = 1,
         distance: str = "euclidean",
         rng=Random(123456),
-        debug: int = 0,
+        debug: int = -1,
     ):
         self.k = k
         self.n_restarts = n_restarts
@@ -147,7 +147,7 @@ class KMeans:
     def _squared_euclidean(self, point1: List[float], point2: List[float]) -> float:
         return sum((a - b) ** 2 for a, b in zip(point1, point2))
 
-    def log(self, msg: str, lvl: int = 0):
+    def log(self, msg: str, lvl: int = -1):
         if self.debug > lvl:
             print(msg)
 
@@ -212,7 +212,7 @@ def parse_args():
         help="Number of restarts to find the minimum sum of distances.",
     )
     parser.add_argument(
-        "--debug-level", type=int, default=0, help="Set debug level [0, 1]"
+        "--debug-level", type=int, default=-1, help="Set debug level [0, 1]"
     )
     parser.add_argument(
         "--distance",
