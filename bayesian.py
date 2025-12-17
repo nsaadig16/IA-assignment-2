@@ -8,15 +8,46 @@ from rich.table import Table
 
 
 def tokenize_sms(message):
-    """YOUR CODE HERE"""
-    # NOTE: Improve this?
+    tokenize_fn = tokenize_normalised
+    return tokenize_fn(message)
+
+def tokenize_normalpha_long(message):
+    words = tokenize_by_alpha(message)
+    normalised = tokenize_normalised(" ".join(words))
+    return tokenize_by_long_words(" ".join(normalised))
+
+def tokenize_normalised(message):
+    words = tokenize_by_words(message)
+    return [w.lower() for w in words]
+
+def tokenize_by_alpha(message):
+    words = tokenize_by_words(message)
+    return [w for w in words if w.isalpha()]
+
+def tokenize_every_2(message):
+    words = tokenize_by_words(message)
+    features = []
+    if len(words) & 1 != 0:
+        features.append(words.pop(0))
+    while words:
+        w1 = words.pop(0)
+        w2 = words.pop(0)
+        features.append(f"{w1} {w2}")
+    return features
+
+def tokenize_by_long_words(message):
+    words = tokenize_by_words(message)
+    return [w for w in words if len(w) > 1]
+
+def tokenize_by_words(message):
     return message.strip().split()
 
 
 class MultinomialNaiveBayesClassifier:
-    def __init__(self, assumed_probability=1, weight=1, debug=False):
+    def __init__(self, assumed_probability=1, weight=1, threshold=2, debug=False):
         self.assumed_probability = assumed_probability
         self.weight = weight
+        self.threshold = threshold
         self.debug = debug
 
     def fit(self, observations, labels):
@@ -47,14 +78,15 @@ class MultinomialNaiveBayesClassifier:
     def predict(self, observations):
         predicted = []
         for document in observations:
-            prob = self._doc_given_spam(document)
-            # TODO: Implement threshold
-            if prob > 1 or prob < 0:
-                raise ValueError(f"Probability is {prob}")
-            if prob <= 0.5:
-                predicted.append("ham")
+            spam_prob = self._doc_given_spam(document)
+            ham_prob = 1 - spam_prob
+            # NOTE: If the threshold is not reached, we classify it as 'ham'
+            if ham_prob == 0:
+                predicted.append('spam')
+            elif spam_prob / ham_prob >= self.threshold:
+                predicted.append('spam')
             else:
-                predicted.append("spam")
+                predicted.append('ham')
         return predicted
 
     def score(self, data, labels) -> float:
@@ -147,7 +179,7 @@ def main(args):
     messages, labels = read_sms(args.dataset)
 
     # Tokenize the messages
-    messages = [tokenize_sms(msg) for msg in messages]
+    messages = [tokenize_sms(msg) for msg in messages] #TODO: Revise tokenizer
 
     # Split the dataset into training and test sets
     # NOTE: consider args.test_ratio and args.seed
@@ -168,6 +200,7 @@ def main(args):
     mnb = MultinomialNaiveBayesClassifier(
         assumed_probability=args.assumed_probability,
         weight=args.weight,
+        threshold=args.threshold,
         debug=args.debug,
     )
 
@@ -188,7 +221,7 @@ def parse_args():
     parser.add_argument(
         "dataset", type=str, help="Path to the CSV file containing the dataset."
     )
-    parser.add_argument(
+    parser.add_argument( #TODO: Revise assumed_probability #? Should be a float
         "--assumed_probability",
         type=int,
         default=1,
@@ -205,6 +238,7 @@ def parse_args():
     )
     parser.add_argument("--debug", action="store_true", help="Enable debug logs")
     parser.add_argument("--seed", type=int, default=123456, help="RNG Seed.")
+    parser.add_argument("--threshold", type=float, default=1, help="Threshold for the classification.")
     return parser.parse_args()
 
 
