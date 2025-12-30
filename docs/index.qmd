@@ -8,3 +8,31 @@ author:
 ## TODO
 
 Complete the report here!
+
+```{python}
+#| echo: false
+import matplotlib.pyplot as plt
+
+iterations = []
+score = []
+
+with open('../out/bayesian.csv','r') as f:
+    lines = f.readlines()
+    lines = lines[1:]
+    
+for l in lines:
+    iterations.append(int(l.split(",")[0].strip()))
+    score.append(float(l.split(",")[1].strip()))
+
+plt.figure(figsize=(12, 6))
+plt.plot(iterations, score, marker="o", alpha=0.4, linewidth=1)
+
+plt.xlabel("Iteration")
+plt.ylabel("Score")
+plt.title("Bayesian Model Score Over Iterations")
+plt.grid(True, alpha=0.3)
+plt.legend()
+plt.tight_layout()
+plt.show()
+
+```

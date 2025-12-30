@@ -1,7 +1,30 @@
 #!/bin/bash
 
-for i in {1..20}
+mkdir -p out
+rm -f out/bayesian.csv
+output="out/bayesian.csv"
+
+case $# in
+0)
+    iterations=50
+;;
+1)
+    iterations=$1
+;;
+*)
+    echo "Too many arguments"
+    exit 1
+;;
+esac
+
+echo "Iterations:${iterations}"
+echo "Starting..."
+echo "iteration,score" >> ${output}
+
+for i in $(seq 1 ${iterations})
 do
-    uv run python3 bayesian.py datasets/supervised/SMSSpamCollection.txt --seed $RANDOM
-    echo ""
+    echo "$i/${iterations}"
+    echo -n "$i," >> ${output}
+    uv run python3 bayesian.py datasets/supervised/SMSSpamCollection.txt --seed $RANDOM --quiet >> ${output}
 done
+echo "Finished!"
