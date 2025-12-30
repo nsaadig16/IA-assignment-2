@@ -9,10 +9,20 @@ from rich.table import Table
 
 
 def tokenize_sms(message : str):
+    message = message.strip()
+    features = []
+    if "$" in message:
+        features.append("TAG:HAS_DOLLAR_SYMBOL")
+    if re.match(r'^(\+\d{1,2}\s)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}$',message):
+        features.append("TAG:HAS_PHONE_NUMBER")
+    if re.search(r'https?://|www\.', message):
+        features.append("TAG:HAS_URL")
+    if any(s.isupper() for s in message.split()):
+        features.append("TAG:HAS_CAPS")
     message = message.lower()
     tokens = re.findall(r"\b\w+|\$+\b",message)
+    tokens.extend(features)
     return tokens
-
 class MultinomialNaiveBayesClassifier:
     def __init__(self, assumed_probability=1, weight=1, threshold=2, debug=False, quiet=False):
         self.assumed_probability = assumed_probability

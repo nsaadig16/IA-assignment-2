@@ -25,14 +25,21 @@ for l in lines:
     score.append(float(l.split(",")[1].strip()))
 
 plt.figure(figsize=(12, 6))
-plt.plot(iterations, score, marker="o", alpha=0.4, linewidth=1)
+plt.hist(score, bins=20, alpha=0.7, edgecolor='black', color='steelblue')
 
-plt.xlabel("Iteration")
-plt.ylabel("Score")
-plt.title("Bayesian Model Score Over Iterations")
-plt.grid(True, alpha=0.3)
+# Add mean and median lines
+import numpy as np
+mean_score = np.mean(score)
+median_score = np.median(score)
+
+plt.axvline(mean_score, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_score:.4f}')
+plt.axvline(median_score, color='green', linestyle='--', linewidth=2, label=f'Median: {median_score:.4f}')
+
+plt.xlabel("Score")
+plt.ylabel("Frequency")
+plt.title("Distribution of Bayesian Model Scores Across 100 Iterations")
+plt.grid(True, alpha=0.3, axis='y')
 plt.legend()
 plt.tight_layout()
 plt.show()
-
 ```
