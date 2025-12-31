@@ -1,4 +1,4 @@
-def read_csv(file_name, skip_headers : bool):
+def read_csv(file_name, skip_headers : bool = False):
     table = []
     with open(file_name) as f:
         for i, line in enumerate(f):
