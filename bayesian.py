@@ -1,35 +1,32 @@
 from __future__ import annotations
 import argparse
 import re
-from utils import read_sms, split_observations_and_labels
+from utils import read_sms, STOPWORDS
 from random import Random
 from rich import print as richprint
 from rich.console import Console
 from rich.table import Table
 
-
 def tokenize_sms(message : str):
     message = message.strip()
     features = []
-    if "$" in message:
-        features.append("TAG:HAS_DOLLAR_SYMBOL")
-    if re.match(r'^(\+\d{1,2}\s)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}$',message):
+    if re.search(r"[$€£]",message):
+        features.append("TAG:HAS_CURRENCY_SYMBOL")
+    if re.search(r'(\+\d{1,3}[\s.-]?)?\(?\d{2,4}\)?[\s.-]?\d{3}[\s.-]?\d{3,4}', message):
         features.append("TAG:HAS_PHONE_NUMBER")
     if re.search(r'https?://|www\.', message):
         features.append("TAG:HAS_URL")
-    if any(s.isupper() for s in message.split()):
-        features.append("TAG:HAS_CAPS")
-    message = message.lower()
-    tokens = re.findall(r"\b\w+|\$+\b",message)
-    tokens.extend(features)
-    return tokens
+    tokens = re.findall(r"\b\w+\b",message)
+    if any(s.isupper() and len(s) > 1 for s in tokens):
+        features.append("TAG:HAS_ALL_CAPS")
+    tokens = [t.lower() for t in tokens if t.lower() not in STOPWORDS]
+    return tokens + features
 
 class MultinomialNaiveBayesClassifier:
-    def __init__(self, assumed_probability=1, weight=1, threshold=2, debug=False, quiet=False):
+    def __init__(self, assumed_probability=1, weight=1, threshold=2, quiet=False):
         self.assumed_probability = assumed_probability
         self.weight = weight
         self.threshold = threshold
-        self.debug = debug
         self.quiet = quiet
 
     def fit(self, observations, labels):
@@ -112,20 +109,11 @@ class MultinomialNaiveBayesClassifier:
         total = {"spam": 0, "ham": 0}
         correct = {"spam": 0, "ham": 0}
         console = Console()
-        debug_t = Table(title="Debugging", title_style="bold")
-        debug_t.add_column("Expected", justify="center")
-        debug_t.add_column("Predicted", justify="center")
 
         for expect, predict in zip(labels, predicted):
             total[expect] += 1
             if expect == predict:
                 correct[expect] += 1
-                color = "[green]"
-            else:
-                color = "[red]"
-            debug_t.add_row(expect, f"{color}{predict}")
-        if self.debug:
-            console.print(debug_t)
         total_sum = sum(total.values())
         correct_sum = sum(correct.values())
 
@@ -197,7 +185,6 @@ def main(args):
         assumed_probability=args.assumed_probability,
         weight=args.weight,
         threshold=args.threshold,
-        debug=args.debug,
         quiet=args.quiet
     )
 
@@ -233,7 +220,6 @@ def parse_args():
     parser.add_argument(
         "--test-ratio", type=float, default=0.3, help="Ratio for the test set split."
     )
-    parser.add_argument("--debug", action="store_true", help="Enable debug logs")
     parser.add_argument("--seed", type=int, default=123456, help="RNG Seed.")
     parser.add_argument("--threshold", type=float, default=1, help="Threshold for the classification.")
     parser.add_argument("--quiet","-q",action="store_true", help="Only show the score.")
