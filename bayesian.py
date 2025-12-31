@@ -23,6 +23,7 @@ def tokenize_sms(message : str):
     tokens = re.findall(r"\b\w+|\$+\b",message)
     tokens.extend(features)
     return tokens
+
 class MultinomialNaiveBayesClassifier:
     def __init__(self, assumed_probability=1, weight=1, threshold=2, debug=False, quiet=False):
         self.assumed_probability = assumed_probability
@@ -60,11 +61,10 @@ class MultinomialNaiveBayesClassifier:
         for doc in observations:
             spam_probability = self.prior_prob_spam * self.doc_given_spam(doc)
             ham_probability = self.prior_prob_ham * self.doc_given_ham(doc)
-            # TODO: Implement threshold
-            if ham_probability >= spam_probability:
-                predicted.append("ham")
-            else:
+            if (spam_probability / ham_probability) >= self.threshold:
                 predicted.append("spam")
+            else:
+                predicted.append("ham")
         return predicted
 
     def doc_given_spam(self, document):
