@@ -4,7 +4,7 @@
 
 ### Decision trees
 
-- [ ] Complete the main method in `decision_tree.py`. (0.5)
+- [x] Complete the main method in `decision_tree.py`. (0.5)
 - [ ] Implement the `_iterative_build_tree_method` from the class `DecisionTreeClassifier`. (0.5)
 - [ ] Improve the classifier to consider subsets of categorical values. (0.5)
 - [ ] Incorporate the $\beta$ criterion. (0.25)

@@ -3,8 +3,10 @@ from math import log
 from dataclasses import dataclass
 from typing import Optional
 import argparse
-from utils import read_csv, split_observations_and_labels
+from utils import read_csv, split_observations_and_labels, split_train_and_test, print_output
 from random import Random
+from rich import print as richprint
+from rich.table import Table
 
 
 def gini(labels) -> float:
@@ -137,7 +139,7 @@ def _unique_counts(values):
 def _is_numeric(value):
     """Checks if a value is numeric (i.e. a float or an int)"""
     return isinstance(value, int) or isinstance(value, float)
-
+"""YOUR CODE HERE"""
 
 def _get_query_fn(column, value):
     """
@@ -205,7 +207,12 @@ def main(args):
 
     # Split the dataset into training and test sets
     # NOTE: consider args.test_ratio and args.seed
-    """YOUR CODE HERE"""
+    train_observations, train_labels, test_observations, test_labels = split_train_and_test(
+        rng=rng,
+        ratio=args.test_ratio,
+        observations=observations,
+        labels=labels
+    )
 
     # Instantiate the decision tree classifier
     dec_tree = DecisionTreeClassifier(
@@ -213,18 +220,17 @@ def main(args):
     )
 
     # Train the decision tree using the training data
-    """YOUR CODE HERE"""
+    dec_tree = dec_tree.fit(train_observations, train_labels)
 
     # Print the tree structure
     print("Tree Structure:")
     dec_tree.tree_.print_tree()
 
     # Predict over the test set
-    """YOUR CODE HERE"""
+    predicted = dec_tree.predict(test_observations)
 
     # Evaluate these predictions using the accuracy score and print the information
-    """YOUR CODE HERE"""
-
+    print_output(test_labels, predicted, dec_tree.score(test_observations, test_labels))
 
 def parse_args():
     parser = argparse.ArgumentParser()
