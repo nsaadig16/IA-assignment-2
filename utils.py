@@ -1,3 +1,5 @@
+from random import Random
+
 def read_csv(file_name, skip_headers : bool = False):
     table = []
     with open(file_name) as f:
@@ -20,6 +22,20 @@ def split_observations_and_labels(table):
         labels.append(row[-1])
     return data, labels
 
+def split_train_and_test(rng : Random, ratio : float, observations : list, labels : list):
+    pairs = list(zip(observations, labels))
+    rng.shuffle(pairs)
+    split_idx = int(len(pairs) * ratio)
+    train_pairs = pairs[split_idx:]
+    test_pairs = pairs[:split_idx]
+    train_obs, train_lab, test_obs, test_lab = [], [], [], []
+    for pair in train_pairs:
+        train_obs.append(pair[0])
+        train_lab.append(pair[1])
+    for pair in test_pairs:
+        test_obs.append(pair[0])
+        test_lab.append(pair[1])
+    return train_obs, train_lab, test_obs, test_lab
 
 def _cast_to(value_str):
     """

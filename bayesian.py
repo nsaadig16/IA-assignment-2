@@ -1,7 +1,7 @@
 from __future__ import annotations
 import argparse
 import re
-from utils import read_sms, STOPWORDS
+from utils import read_sms, split_train_and_test ,STOPWORDS
 from random import Random
 from rich import print as richprint
 from rich.console import Console
@@ -167,18 +167,12 @@ def main(args):
 
     # Split the dataset into training and test sets
     # NOTE: consider args.test_ratio and args.seed
-    pairs = list(zip(messages, labels))
-    rng.shuffle(pairs)
-    split_idx = int(len(pairs) * args.test_ratio)
-    train_pairs = pairs[split_idx:]
-    test_pairs = pairs[:split_idx]
-    train_messages, train_labels, test_messages, test_labels = [], [], [], []
-    for pair in train_pairs:
-        train_messages.append(pair[0])
-        train_labels.append(pair[1])
-    for pair in test_pairs:
-        test_messages.append(pair[0])
-        test_labels.append(pair[1])
+    train_messages, train_labels, test_messages, test_labels = split_train_and_test(
+        rng=rng,
+        ratio=args.test_ratio,
+        observations=messages,
+        labels=labels
+    )
 
     # Instantiate the decision tree classifier
     mnb = MultinomialNaiveBayesClassifier(
