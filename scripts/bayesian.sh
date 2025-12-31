@@ -6,7 +6,7 @@ output="out/bayesian.csv"
 
 case $# in
 0)
-    iterations=50
+    iterations=1000
 ;;
 1)
     iterations=$1
