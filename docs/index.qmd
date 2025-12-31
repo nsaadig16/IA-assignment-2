@@ -3,8 +3,62 @@ title: "IA Assignment 2"
 author: 
     - Naïm Saadi Gallego
     - Eduard Térmens Botanch
+bibliography: references.bibtex
 ---
 
-## TODO
+## Naive Bayes
 
-Complete the report here!
+## Design choices and problems found
+
+For this implementation, we decided on tokenizing the message following these steps:
+
+- First, we check if the method contains any currency symbols. If so, we add the tag `HAS_CURRENCY_SYMBOL`.
+- Then we check for a phone number. For this we use a regex we found on StackOverflow[@phone], and add the tag `HAS_PHONE_NUMBER`.
+- Then we check for a URL, and we add the tag `HAS_URL`.
+- We then split the message by word boundaries.
+- After that, we check if any of the words was all caps, and add the tag `HAS_ALL_CAPS`.
+- We then store all words as lowercase if they are not common english stopwords[@stopwords].
+- And finally we return the tokens and the tags in one list.
+
+We first struggled at understanding what data from the training set we had to store, but we finally decided on storing the essential: the
+times a feature appears in a document (for each class), the total of features that are spam, the total features that are spam and the prior probabilites for each class.
+
+As we can see in @fig-histogram, we have very positive scores, with a mean of (PUT NUM HERE) and a median of (PUT NUM HERE).
+
+```{python}
+#| echo: false
+#| #| label: fig-histogram
+#| fig-pos: H
+#| fig-cap: "Score across (PUT NUM HERE) iterations"
+import matplotlib.pyplot as plt
+
+iterations = []
+score = []
+
+with open('../out/bayesian.csv','r') as f:
+    lines = f.readlines()
+    lines = lines[1:]
+    
+for l in lines:
+    iterations.append(int(l.split(",")[0].strip()))
+    score.append(float(l.split(",")[1].strip()))
+
+plt.figure(figsize=(12, 6))
+plt.hist(score, bins=20, alpha=0.7, edgecolor='black', color='steelblue')
+
+# Add mean and median lines
+import numpy as np
+mean_score = np.mean(score)
+median_score = np.median(score)
+
+plt.axvline(mean_score, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_score:.4f}')
+plt.axvline(median_score, color='green', linestyle='--', linewidth=2, label=f'Median: {median_score:.4f}')
+
+plt.xlabel("Score")
+plt.ylabel("Frequency")
+plt.title(f"Distribution of Bayesian Model Scores Across {str(len(iterations))} Iterations")
+plt.grid(True, alpha=0.3, axis='y')
+plt.legend()
+plt.tight_layout()
+plt.show()
+```

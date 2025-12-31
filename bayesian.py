@@ -1,25 +1,99 @@
 from __future__ import annotations
 import argparse
-from utils import read_sms, split_observations_and_labels
+import re
+from utils import read_sms, STOPWORDS
 from random import Random
+from rich import print as richprint
+from rich.console import Console
+from rich.table import Table
 
-
-def tokenize_sms(message):
-    """YOUR CODE HERE"""
-    raise NotImplementedError("TODO")
-
+def tokenize_sms(message : str):
+    message = message.strip()
+    features = []
+    if re.search(r"[$€£]",message):
+        features.append("TAG:HAS_CURRENCY_SYMBOL")
+    if re.search(r'(\+\d{1,3}[\s.-]?)?\(?\d{2,4}\)?[\s.-]?\d{3}[\s.-]?\d{3,4}', message):
+        features.append("TAG:HAS_PHONE_NUMBER")
+    if re.search(r'https?://|www\.', message):
+        features.append("TAG:HAS_URL")
+    tokens = re.findall(r"\b\w+\b",message)
+    if any(s.isupper() and len(s) > 1 for s in tokens):
+        features.append("TAG:HAS_ALL_CAPS")
+    tokens = [t.lower() for t in tokens if t.lower() not in STOPWORDS]
+    return tokens + features
 
 class MultinomialNaiveBayesClassifier:
-    def __init__(self, assumed_probability=1):
+    def __init__(self, assumed_probability=1, weight=1, threshold=2, quiet=False):
         self.assumed_probability = assumed_probability
+        self.weight = weight
+        self.threshold = threshold
+        self.quiet = quiet
 
     def fit(self, observations, labels):
-        """YOUR CODE HERE"""
-        return self
+        spam_docs, ham_docs = 0, 0
+        self.spam_f_count, self.ham_f_count = {}, {}
 
+        for observation, label in zip(observations, labels):
+            if label == 'spam':
+                spam_docs += 1
+            else:
+                ham_docs += 1
+                
+            for feature in observation:
+                if label == "spam":
+                    self.spam_f_count[feature] = (
+                        self.spam_f_count.get(feature, 0) + 1
+                    )
+                else:
+                    self.ham_f_count[feature] = self.ham_f_count.get(feature, 0) + 1
+        
+        self.spam_features = sum(self.spam_f_count.values())
+        self.ham_features = sum(self.ham_f_count.values())
+        self.prior_prob_spam = spam_docs / (spam_docs + ham_docs)
+        self.prior_prob_ham = ham_docs / (spam_docs + ham_docs)
+        return self
+    
     def predict(self, observations):
-        """YOUR CODE HERE"""
-        raise NotImplementedError("TODO")
+        predicted = []
+        for doc in observations:
+            spam_probability = self.prior_prob_spam * self.doc_given_spam(doc)
+            ham_probability = self.prior_prob_ham * self.doc_given_ham(doc)
+            if (spam_probability / ham_probability) >= self.threshold:
+                predicted.append("spam")
+            else:
+                predicted.append("ham")
+        return predicted
+
+    def doc_given_spam(self, document):
+        prob = 1
+        for feature in document:
+            prob *= self._weighted_f_given_spam(feature)
+        return prob
+    
+    def doc_given_ham(self, document):
+        prob = 1
+        for feature in document:
+            prob *= self._weighted_f_given_ham(feature)
+        return prob
+    
+    def _weighted_f_given_spam(self, feature):
+        numer = (self.weight * self.assumed_probability) + (self._count(feature) * self._f_given_spam(feature))
+        denom = self._count(feature) + self.weight
+        return numer / denom
+    
+    def _f_given_spam(self, feature):
+        return self.spam_f_count.get(feature, 0) / self.spam_features
+
+    def _weighted_f_given_ham(self, feature):
+        numer = (self.weight * self.assumed_probability) + (self._count(feature) * self._f_given_ham(feature))
+        denom = self._count(feature) + self.weight
+        return numer / denom
+    
+    def _f_given_ham(self, feature):
+        return self.ham_f_count.get(feature, 0) / self.ham_features
+    
+    def _count(self, feature):
+        return self.spam_f_count.get(feature, 0) + self.ham_f_count.get(feature, 0)
 
     def score(self, data, labels) -> float:
         predicted = self.predict(data)
@@ -27,6 +101,53 @@ class MultinomialNaiveBayesClassifier:
             1 if pred == expected else 0 for pred, expected in zip(predicted, labels)
         )
         return correct / len(data)
+
+    def print_results(self, predicted: list[str], labels: list[str], score: float):
+        if self.quiet:
+            print(score)
+            return
+        total = {"spam": 0, "ham": 0}
+        correct = {"spam": 0, "ham": 0}
+        console = Console()
+
+        for expect, predict in zip(labels, predicted):
+            total[expect] += 1
+            if expect == predict:
+                correct[expect] += 1
+        total_sum = sum(total.values())
+        correct_sum = sum(correct.values())
+
+        table = Table(title="Results", title_style="bold")
+
+        table.add_column("Classes", justify="center")
+        table.add_column("Total", justify="right")
+        table.add_column("Correct", justify="right", style="bright_green")
+        table.add_column("Wrong", justify="right", style="bright_red")
+
+        table.add_row(
+            "Spam",
+            str(total["spam"]),
+            str(correct["spam"]),
+            str(total["spam"] - correct["spam"]),
+        )
+        table.add_row(
+            "Ham",
+            str(total["ham"]),
+            str(correct["ham"]),
+            str(total["ham"] - correct["ham"]),
+        )
+        table.add_section()
+        table.add_row(
+            "Total", 
+            str(total_sum), 
+            str(correct_sum), 
+            str(total_sum - correct_sum)
+        )
+
+        console.print(table)
+        richprint(
+            f"[bright_blue]\tScore: [{'green' if score > 0.75 else 'red'}]{score * 100:.2f}%"
+        )
 
 
 ###############################################
@@ -42,23 +163,41 @@ def main(args):
     messages, labels = read_sms(args.dataset)
 
     # Tokenize the messages
-    """YOUR CODE HERE"""
+    messages = [tokenize_sms(msg) for msg in messages] #TODO: Revise tokenizer
 
     # Split the dataset into training and test sets
     # NOTE: consider args.test_ratio and args.seed
-    """YOUR CODE HERE"""
+    pairs = list(zip(messages, labels))
+    rng.shuffle(pairs)
+    split_idx = int(len(pairs) * args.test_ratio)
+    train_pairs = pairs[split_idx:]
+    test_pairs = pairs[:split_idx]
+    train_messages, train_labels, test_messages, test_labels = [], [], [], []
+    for pair in train_pairs:
+        train_messages.append(pair[0])
+        train_labels.append(pair[1])
+    for pair in test_pairs:
+        test_messages.append(pair[0])
+        test_labels.append(pair[1])
 
     # Instantiate the decision tree classifier
-    mnb = MultinomialNaiveBayesClassifier()
+    mnb = MultinomialNaiveBayesClassifier(
+        assumed_probability=args.assumed_probability,
+        weight=args.weight,
+        threshold=args.threshold,
+        quiet=args.quiet
+    )
 
     # Train the classifier using the training data
-    """YOUR CODE HERE"""
+    mnb = mnb.fit(train_messages, train_labels)
 
     # Predict over the test set
-    """YOUR CODE HERE"""
+    predicted = mnb.predict(test_messages)
 
     # Evaluate these predictions using the accuracy score and print the information
-    """YOUR CODE HERE"""
+    score = mnb.score(test_messages, test_labels)
+
+    mnb.print_results(predicted, test_labels, score)
 
 
 def parse_args():
@@ -66,16 +205,24 @@ def parse_args():
     parser.add_argument(
         "dataset", type=str, help="Path to the CSV file containing the dataset."
     )
-    parser.add_argument(
+    parser.add_argument( #TODO: Revise assumed_probability #? Should be a float
         "--assumed_probability",
         type=int,
         default=1,
         help="Value for the 'assumed_probability' parameter.",
     )
     parser.add_argument(
+        "--weight",
+        type=int,
+        default=1,
+        help="Value for the 'weight' parameter.",
+    )
+    parser.add_argument(
         "--test-ratio", type=float, default=0.3, help="Ratio for the test set split."
     )
     parser.add_argument("--seed", type=int, default=123456, help="RNG Seed.")
+    parser.add_argument("--threshold", type=float, default=1, help="Threshold for the classification.")
+    parser.add_argument("--quiet","-q",action="store_true", help="Only show the score.")
     return parser.parse_args()
 
 
