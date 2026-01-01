@@ -1,12 +1,11 @@
 from __future__ import annotations
 from math import log
 from dataclasses import dataclass
-from typing import Optional, Generator
+from typing import Optional
 import argparse
 from utils import read_csv, split_observations_and_labels, split_train_and_test, print_output
 from random import Random
-from rich import print as richprint
-from rich.table import Table
+from itertools import combinations
 
 
 def gini(labels) -> float:
@@ -74,22 +73,11 @@ class DecisionTreeClassifier:
                 if root_imp == 0:
                     node = Node.new_leaf(lab)
                 else:
-                    best_query, best_goodness, best_T, best_F = None, 0, None, None
-                    for col, value in _iterate_queries(obs):
-                        obs_true, labels_true, obs_false, labels_false = _divideset(obs, lab, col, value)
-                        root = self.scoref(lab)
-                        tb = (len(obs_true) / len(obs)) * self.scoref(labels_true)
-                        fb = (len(obs_false) / len(obs)) * self.scoref(labels_false)
-                        goodness = root - tb - fb
+                    node, true_branch, false_branch = self._get_best_query(obs, lab)
 
-                        if best_query is None or goodness > best_goodness:
-                            best_query = col, value
-                            best_goodness = goodness
-                            best_T = obs_true, labels_true
-                            best_F = obs_false, labels_false
-                node = Node.new_node(*best_query, None, None)
-                stack.append((*best_F, node, False))
-                stack.append((*best_T, node, True))
+                if not node.is_leaf():
+                    stack.append((*true_branch, node, True))
+                    stack.append((*false_branch, node, False))
 
             if parent is None:
                 root = node
@@ -99,11 +87,35 @@ class DecisionTreeClassifier:
                 else:
                     parent.false_branch = node
         
-        return node
+        return root
 
     def _prune_tree(self):
         """YOUR CODE HERE"""
         raise NotImplementedError("TODO")
+
+    def _get_best_query(self, observations, labels):
+        best_query, best_goodness, best_T, best_F = None, 0, None, None
+        for col, value in _iterate_queries(observations):
+            obs_true, labels_true, obs_false, labels_false = _divideset(
+                observations, labels, col, value
+            )
+            root = self.scoref(labels)
+            tb = (len(obs_true) / len(observations)) * self.scoref(labels_true)
+            fb = (len(obs_false) / len(observations)) * self.scoref(labels_false)
+            goodness = root - tb - fb
+
+            if goodness > self.beta:
+                if best_query is None or goodness > best_goodness:
+                    best_query = col, value
+                    best_goodness = goodness
+                    best_T = obs_true, labels_true
+                    best_F = obs_false, labels_false
+        if best_query is None:
+            node = Node.new_leaf(labels)
+        else:
+            node = Node.new_node(*best_query, None, None)
+        
+        return node, best_T, best_F
 
 
 @dataclass
@@ -174,19 +186,18 @@ def _unique_counts(values):
             results[value] += 1
     return results
 
-
 def _is_numeric(value):
     """Checks if a value is numeric (i.e. a float or an int)"""
     return isinstance(value, int) or isinstance(value, float)
-"""YOUR CODE HERE"""
 
 def _get_query_fn(column, value):
     """
+    NOTE: Now considers subsets
     Create a function that separates observations based on a query.
     The query can be:
 
     a) categorical: the created function returns true
-       iff. the observation has the exact value in the column specified.
+       iff. the observation 's value in the column is in the given set.
     b) continuous: the created function returns true
        iff. the observation has a value smaller or equal than the
        reference one in the column specified.
@@ -196,7 +207,7 @@ def _get_query_fn(column, value):
     if _is_numeric(value):
         return lambda prot: prot[column] <= value
     else:
-        return lambda prot: prot[column] == value
+        return lambda prot: prot[column] in value
 
 
 def _unique_values(table, column_idx):
@@ -233,8 +244,21 @@ def _divideset(observations, labels, column, value):
 def _iterate_queries(observations):
     ncols = len(observations[0])
     for col in range(0, ncols):
-        for value in _unique_values(observations, col):
-            yield col, value
+        values = _unique_values(observations, col)
+        if values and not _is_numeric(list(values)[0]):
+            for subset in _generate_subsets(values):
+                yield col, subset
+        else:
+            for value in values:
+                yield col, value
+
+def _generate_subsets(values):
+    values_list = list(values)
+    for n in range(1, len(values_list)):
+        for subset in combinations(values_list, n):
+            yield set(subset)
+
+
 
 ###############################################
 #                 CLI Code                    #
