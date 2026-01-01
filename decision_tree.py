@@ -1,7 +1,7 @@
 from __future__ import annotations
 from math import log
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, Generator
 import argparse
 from utils import read_csv, split_observations_and_labels, split_train_and_test, print_output
 from random import Random
@@ -58,9 +58,48 @@ class DecisionTreeClassifier:
         return correct / len(data)
 
     def _iterative_build_tree(self, observations, labels):
-        """YOUR CODE HERE"""
         self.tree_ = None
-        raise NotImplementedError("TODO")
+        stack = [(observations, labels, None, None)]
+        obs = observations
+        lab = labels
+
+        while stack:
+            obs, lab, parent, is_true = stack.pop()
+
+            if not obs:
+                node = Node.new_leaf([])
+            else:
+                root_imp = self.scoref(labels)
+
+                if root_imp == 0:
+                    node = Node.new_leaf(lab)
+                else:
+                    best_query, best_goodness, best_T, best_F = None, 0, None, None
+                    for col, value in _iterate_queries(obs):
+                        obs_true, labels_true, obs_false, labels_false = _divideset(obs, lab, col, value)
+                        root = self.scoref(lab)
+                        tb = (len(obs_true) / len(obs)) * self.scoref(labels_true)
+                        fb = (len(obs_false) / len(obs)) * self.scoref(labels_false)
+                        goodness = root - tb - fb
+
+                        if best_query is None or goodness > best_goodness:
+                            best_query = col, value
+                            best_goodness = goodness
+                            best_T = obs_true, labels_true
+                            best_F = obs_false, labels_false
+                node = Node.new_node(*best_query, None, None)
+                stack.append((*best_F, node, False))
+                stack.append((*best_T, node, True))
+
+            if parent is None:
+                root = node
+            else:
+                if is_true:
+                    parent.true_branch = node
+                else:
+                    parent.false_branch = node
+        
+        return node
 
     def _prune_tree(self):
         """YOUR CODE HERE"""
@@ -191,6 +230,11 @@ def _divideset(observations, labels, column, value):
 
     return observations1, labels1, observations2, labels2
 
+def _iterate_queries(observations):
+    ncols = len(observations[0])
+    for col in range(0, ncols):
+        for value in _unique_values(observations, col):
+            yield col, value
 
 ###############################################
 #                 CLI Code                    #
