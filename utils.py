@@ -1,4 +1,6 @@
 from random import Random
+from rich import print as richprint
+from rich.table import Table
 
 def read_csv(file_name, skip_headers : bool = False):
     table = []
@@ -61,6 +63,39 @@ def read_sms(file_name):
             messages.append(message)
             labels.append(label)
     return messages, labels
+
+def print_output(test_labels, predicted, score):
+    table = Table(title="Results",title_style="bold")
+
+    table.add_column("Classes", justify="center")
+    table.add_column("Total", justify="right")
+    table.add_column("Correct", justify="right", style="bright_green")
+    table.add_column("Wrong", justify="right", style="bright_red")
+
+    labels = set(test_labels)
+    total = {label : 0 for label in labels}
+    correct = {label : 0 for label in labels}
+
+    for expected, actual in zip(test_labels, predicted):
+        if expected == actual:
+            correct[actual] += 1
+        total[actual] += 1 
+    
+    for label in total.keys():
+        total_l = total[label]
+        correct_l = correct[label]
+        incorrect_l = total_l - correct_l
+        table.add_row(
+            label,
+            str(total_l),
+            str(correct_l),
+            str(incorrect_l)
+        )
+    
+    richprint(table)
+    richprint(
+        f"[bright_blue]\tScore: [{'green' if score > 0.75 else 'red'}]{score * 100:.2f}%"
+    )
 
 STOPWORDS = [
     "i",
