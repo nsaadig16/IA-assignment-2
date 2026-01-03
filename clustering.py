@@ -6,40 +6,37 @@ from typing import List
 from rich import print
 
 
+def squared_euclidean(point1: List[float], point2: List[float]) -> float:
+    return sum((a - b) ** 2 for a, b in zip(point1, point2))
+
+
+def euclidean(point1: List[float], point2: List[float]) -> float:
+    return sqrt(squared_euclidean(point1, point2))
+
+
 class CentroidManager:
-    def __init__(self, k: int, numattr: int, rng: Random) -> None:
+    def __init__(self, k: int, numattr: int) -> None:
         self.k = k
         self.attr = numattr
-        self.centroids = [[0.0] * numattr for _ in range(k)]
-        self.count = [0] * k
-        self.rng = rng
+        self.reset()
 
-    def generate(self, num_attr: int):
-        ctrs = []
-        for _ in range(self.k):
-            ctr = []
-            for _ in range(num_attr):
-                ctr.append(abs(self.rng.random()))
-            ctrs.append(ctr)
-        return ctrs
-
-    def add(self, i: int, attributes: List[float]):
-        self.centroids[i] = list(map(lambda x, y: x + y, self.centroids[i], attributes))
-        self.count[i] += 1
-
-    def mean(self):
-        new_centroids = []
-        for i, centroid in enumerate(self.centroids):
-            if self.count[i] > 0:
-                c = [x / self.count[i] for x in centroid]
-            else:
-                c = centroid
-            new_centroids.append(c)
-        return new_centroids
-
-    def clean(self):
+    def reset(self):
         self.centroids = [[0.0] * self.attr for _ in range(self.k)]
         self.count = [0] * self.k
+
+    def add(self, cluster_idx: int, attributes: List[float]):
+        for i, val in enumerate(attributes):
+            self.centroids[cluster_idx][i] += val
+        self.count[cluster_idx] += 1
+
+    def compute_means(self) -> List[List[float]]:
+        return [
+            [x / self.count[i] if self.count[i] > 0 else x for x in centroid]
+            for i, centroid in enumerate(self.centroids)
+        ]
+
+    def generate_random(self, min_val: float, max_val: float, rng: Random) -> List[List[float]]:
+        return [[rng.uniform(min_val, max_val) for _ in range(self.attr)] for _ in range(self.k)]
 
 
 class KMeans:
@@ -48,38 +45,34 @@ class KMeans:
         k: int = 4,
         n_restarts: int = 1,
         distance: str = "euclidean",
-        rng=Random(123456),
-        debug: int = -1,
+        rng=None,
     ):
         self.k = k
         self.n_restarts = n_restarts
         self.distance = distance
-        self.rng = rng
-        self.debug = debug
+        self.rng = rng if rng is not None else Random()
 
     def fit(self, observations):
         assert len(observations) > 0
-        self.log("[green bold]===DEBUG MODE ENABLED===[/]")
-
         self.best_sum_ = float("inf")
         self.centroids_ = []
         self.distances_ = []
         self.X_assignments_ = []
 
+        min_val, max_val = self._get_data_range(observations)
+
         for n in range(self.n_restarts):
-            self.log(f"[bright_red bold]Restart {n + 1}[/]")
-            distances = []
-            X_assignments = []
 
             distance_fn = self._get_fn(self.distance)
-            cm = CentroidManager(self.k, len(observations[0]) - 1, self.rng)
+            cm = CentroidManager(self.k, len(observations[0]) - 1)
 
-            centroids = cm.generate(len(observations[0]) - 1)
-            prev_assignments = []
-            iteration = 1
+            centroids = cm.generate_random(min_val, max_val, self.rng)
+            prev_assignments = None
 
             while True:
-                self.log(f"[bright_magenta bold]\tIteration {iteration}[/]")
+
+                distances = []
+                X_assignments = []
 
                 # Compute the closest centroid to each point
                 for o in observations:
@@ -98,59 +91,41 @@ class KMeans:
 
                 sum_distances = sum(distances)
 
-                # Debug
-                self.log(f"\t\t[yellow bold]Centroids:\n[/]{centroids}", lvl=1)
-                self.log(f"\t\t[yellow bold]Distances:\n[/]{distances}", lvl=0)
-                self.log(f"\t\t[yellow bold]Assignments:\n[/]{X_assignments}", lvl=1)
-                self.log(
-                    f"\t\t[yellow bold]Sum of the distances:[/]{format(sum_distances, '.2f')}"
-                )
-
-                # Check if the assignments have modified
+                # Check if the assignments have converged
                 if X_assignments == prev_assignments:
                     break
-                else:
-                    prev_assignments = X_assignments
-                    distances = []
-                    X_assignments = []
+
+                prev_assignments = X_assignments
 
                 # Create the new centroids
-                for assign, obs in zip(prev_assignments, observations):
+                cm.reset()
+                for assign, obs in zip(X_assignments, observations):
                     cm.add(assign, obs[1:])
 
-                centroids = cm.mean()
-                cm.clean()
-                iteration += 1
+                centroids = cm.compute_means()
 
-            if (
-                sum_distances < self.best_sum_
-            ):  # ? Check which of the assignments has to get
+            if sum_distances < self.best_sum_:
                 self.centroids_ = centroids
                 self.distances_ = distances
                 self.X_assignments_ = X_assignments
                 self.best_sum_ = sum_distances
                 self.n_ = n + 1
-            self.log(
-                f"\t\t[bright_green bold]Best sum of the distances at restart [yellow]{n + 1}[bright_green]: [blue]{format(self.best_sum_, '.2f')}"
-            )
         return self
+
+    def _get_data_range(self, observations: List) -> tuple:
+        min_val = float("inf")
+        max_val = float("-inf")
+        for obs in observations:
+            for val in obs[1:]:
+                min_val = min(min_val, val)
+                max_val = max(max_val, val)
+        return min_val, max_val
 
     def _get_fn(self, distance: str):
         if distance == "euclidean":
-            return self._euclidean
+            return euclidean
         else:
-            return self._squared_euclidean
-
-    def _euclidean(self, point1: List[float], point2: List[float]) -> float:
-        return sqrt(self._squared_euclidean(point1, point2))
-
-    def _squared_euclidean(self, point1: List[float], point2: List[float]) -> float:
-        return sum((a - b) ** 2 for a, b in zip(point1, point2))
-
-    def log(self, msg: str, lvl: int = -1):
-        if self.debug > lvl:
-            print(msg)
-
+            return squared_euclidean
 
 ###############################################
 #                 CLI Code                    #
@@ -169,32 +144,26 @@ def main(args):
         k=args.k,
         n_restarts=args.n_restarts,
         distance=args.distance,
-        rng=rng,
-        debug=args.debug_level,
+        rng=rng
     )
 
     # Train the clustering model
     kmeans.fit(dataset)
 
-    # Print some metrics+
-    match args.output:
-        case "all":
-            print(
-                f"[bold underline]Best clustering out of {args.n_restarts} restarts: [bold green]{kmeans.n_}[/]"
-            )
-            print(
-                "[bold]Distances:[/]",
-                repr([format(i, ".2f") for i in kmeans.distances_]),
-            )
-            print("[bold]Sum of distances:[/]", format(kmeans.best_sum_, ".2f"))
-            for i in range(args.k):
-                print(
-                    f"[bold]Centroid {i + 1} position:[/]",
-                    repr([format(i, ".2f") for i in kmeans.centroids_[i]]),
-                )
-            print("[bold]Centroids assignments:[/]", repr(kmeans.X_assignments_))
-        case "distance":
-            print(f"{args.k},{format(kmeans.best_sum_, '.2f')}")
+    # Print metrics
+    if args.quiet:
+        print(kmeans.best_sum_)
+    else:
+        print("\n[bold green]K-Means Clustering Results[/bold green]")
+        print(f"Best restart: {kmeans.n_}/{args.n_restarts}")
+        print(f"Sum of distances: {kmeans.best_sum_:.4f}")
+        print("\nCluster sizes:")
+        for i in range(args.k):
+            count = kmeans.X_assignments_.count(i)
+            print(f"  Cluster {i}: {count} points")
+        
+        if any(kmeans.X_assignments_.count(i) == 0 for i in range(args.k)):
+            print("\n[yellow]Warning: Some clusters are empty[/yellow]")
 
 
 def parse_args():
@@ -212,9 +181,6 @@ def parse_args():
         help="Number of restarts to find the minimum sum of distances.",
     )
     parser.add_argument(
-        "--debug-level", type=int, default=-1, help="Set debug level [0, 1]"
-    )
-    parser.add_argument(
         "--distance",
         type=str,
         choices=["euclidean", "squared-euclidean"],
@@ -222,14 +188,7 @@ def parse_args():
         help="Distance metric used by KMeans.",
     )
     parser.add_argument("--seed", type=int, default=123456, help="RNG Seed.")
-    parser.add_argument(
-        "--output",
-        "-o",
-        type=str,
-        choices=["all", "distance"],
-        default="all",
-        help="Metrics shown in the console [all|distance].",
-    )
+    parser.add_argument("--quiet","-q",action="store_true", default=False, help="Only prints the sum of distances.")
     return parser.parse_args()
 
 
