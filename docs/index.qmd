@@ -97,7 +97,7 @@ A critical bug that we had was storing the closest centroid but not the closest 
 
 As we can see in @fig-graph, the graph shows the total distance decreasing when we increase the value for $k$, having more centroids and clearer data. We decided to use the **squared euclidean** metric for its efficiency (since it doesn't need to compute the square root). It was also useful to use the *elbow method*.
 
-The *elbow method*[@elbow] suggests that, if we plot $k$ vs WCSS *(Within-Cluster Sum of Squares)*, there is a point where increasing the value for $k$ doesn't have a meaningful impact, which can lead to **overfitting**. As we can see in @fig-graph, at $k=17$ the distance decreases very slowly, being this a good value for $k$.
+The *elbow method*[@elbow] suggests that, if we plot $k$ vs WCSS *(Within-Cluster Sum of Squares)*, there is a point where increasing the value for $k$ doesn't have a meaningful impact, which can lead to **overfitting**. As we can see in @fig-graph, at $k=5$ the distance decreases very slowly, being this a good value for $k$. It is also important to note that $k=5$ is a *local optimum*.
 
 ```{python}
 #| echo: false
