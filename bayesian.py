@@ -1,11 +1,8 @@
 from __future__ import annotations
 import argparse
 import re
-from utils import read_sms, split_train_and_test ,STOPWORDS
+from utils import read_sms, split_train_and_test, print_output ,STOPWORDS
 from random import Random
-from rich import print as richprint
-from rich.console import Console
-from rich.table import Table
 
 def tokenize_sms(message : str):
     message = message.strip()
@@ -23,11 +20,10 @@ def tokenize_sms(message : str):
     return tokens + features
 
 class MultinomialNaiveBayesClassifier:
-    def __init__(self, assumed_probability=1, weight=1, threshold=2, quiet=False):
+    def __init__(self, assumed_probability=1, weight=1, threshold=2):
         self.assumed_probability = assumed_probability
         self.weight = weight
         self.threshold = threshold
-        self.quiet = quiet
 
     def fit(self, observations, labels):
         spam_docs, ham_docs = 0, 0
@@ -51,26 +47,27 @@ class MultinomialNaiveBayesClassifier:
         self.ham_features = sum(self.ham_f_count.values())
         self.prior_prob_spam = spam_docs / (spam_docs + ham_docs)
         self.prior_prob_ham = ham_docs / (spam_docs + ham_docs)
+
         return self
     
     def predict(self, observations):
         predicted = []
         for doc in observations:
-            spam_probability = self.prior_prob_spam * self.doc_given_spam(doc)
-            ham_probability = self.prior_prob_ham * self.doc_given_ham(doc)
+            spam_probability = self.prior_prob_spam * self._doc_given_spam(doc)
+            ham_probability = self.prior_prob_ham * self._doc_given_ham(doc)
             if (spam_probability / ham_probability) >= self.threshold:
                 predicted.append("spam")
             else:
                 predicted.append("ham")
         return predicted
 
-    def doc_given_spam(self, document):
+    def _doc_given_spam(self, document):
         prob = 1
         for feature in document:
             prob *= self._weighted_f_given_spam(feature)
         return prob
     
-    def doc_given_ham(self, document):
+    def _doc_given_ham(self, document):
         prob = 1
         for feature in document:
             prob *= self._weighted_f_given_ham(feature)
@@ -102,52 +99,6 @@ class MultinomialNaiveBayesClassifier:
         )
         return correct / len(data)
 
-    def print_results(self, predicted: list[str], labels: list[str], score: float):
-        if self.quiet:
-            print(score)
-            return
-        total = {"spam": 0, "ham": 0}
-        correct = {"spam": 0, "ham": 0}
-        console = Console()
-
-        for expect, predict in zip(labels, predicted):
-            total[expect] += 1
-            if expect == predict:
-                correct[expect] += 1
-        total_sum = sum(total.values())
-        correct_sum = sum(correct.values())
-
-        table = Table(title="Results", title_style="bold")
-
-        table.add_column("Classes", justify="center")
-        table.add_column("Total", justify="right")
-        table.add_column("Correct", justify="right", style="bright_green")
-        table.add_column("Wrong", justify="right", style="bright_red")
-
-        table.add_row(
-            "Spam",
-            str(total["spam"]),
-            str(correct["spam"]),
-            str(total["spam"] - correct["spam"]),
-        )
-        table.add_row(
-            "Ham",
-            str(total["ham"]),
-            str(correct["ham"]),
-            str(total["ham"] - correct["ham"]),
-        )
-        table.add_section()
-        table.add_row(
-            "Total", 
-            str(total_sum), 
-            str(correct_sum), 
-            str(total_sum - correct_sum)
-        )
-
-        console.print(table)
-        richprint(
-            f"[bright_blue]\tScore: [{'green' if score > 0.75 else 'red'}]{score * 100:.2f}%"
-        )
 
 
 ###############################################
@@ -163,7 +114,7 @@ def main(args):
     messages, labels = read_sms(args.dataset)
 
     # Tokenize the messages
-    messages = [tokenize_sms(msg) for msg in messages] #TODO: Revise tokenizer
+    messages = [tokenize_sms(msg) for msg in messages]
 
     # Split the dataset into training and test sets
     # NOTE: consider args.test_ratio and args.seed
@@ -178,8 +129,7 @@ def main(args):
     mnb = MultinomialNaiveBayesClassifier(
         assumed_probability=args.assumed_probability,
         weight=args.weight,
-        threshold=args.threshold,
-        quiet=args.quiet
+        threshold=args.threshold
     )
 
     # Train the classifier using the training data
@@ -191,17 +141,20 @@ def main(args):
     # Evaluate these predictions using the accuracy score and print the information
     score = mnb.score(test_messages, test_labels)
 
-    mnb.print_results(predicted, test_labels, score)
-
+    if args.quiet:
+        print(score)
+    else:
+        print_output(test_labels, predicted, score)
+        
 
 def parse_args():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "dataset", type=str, help="Path to the CSV file containing the dataset."
     )
-    parser.add_argument( #TODO: Revise assumed_probability #? Should be a float
+    parser.add_argument(
         "--assumed_probability",
-        type=int,
+        type=float,
         default=1,
         help="Value for the 'assumed_probability' parameter.",
     )

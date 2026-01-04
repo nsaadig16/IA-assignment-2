@@ -9,67 +9,81 @@ biblio-style: ieee
 
 ## Naive Bayes
 
-For this implementation, we decided on tokenizing the message following these steps:
-
-- First, we check if the method contains any **currency symbols**. If so, we add the tag `HAS_CURRENCY_SYMBOL`.
-- Then we check for a **phone number**. For this we use a regex we found on StackOverflow[@phone], and add the tag `HAS_PHONE_NUMBER`.
-- Then we check for a **URL**, and we add the tag `HAS_URL`.
-- We then split the message by word boundaries.
-- After that, we check if any of the words was **all caps**, and add the tag `HAS_ALL_CAPS`.
-- We then store all words as lowercase if they are not common english stopwords[@stopwords].
-- And finally we return the tokens and the tags in one list.
+For this implementation, we decided on tokenizing the message by searching if it contained some features like currency symbols, phone numbers[@phone],
+ *urls* or all-caps words. We also check if any of the words are common english stopwords[@stopwords]. After that, we return the words of the message
+ in lowercase and the features.
 
 We first struggled at understanding what data from the training set we had to store, but with the help of some sources[@bayes], we finally decided on storing the essential: the
 times a feature appears in a document (for each class), the total of features that are spam, the total features that are spam and the prior probabilites for each class.
+
+We then started trying different parameters, adn the one that had the biggest impact was the **assumed probability**, which we started tweaking with different values as shown in @fig-histogram.
 
 ```{python}
 #| echo: false
 #| label: fig-histogram
 #| fig-pos: H
-#| fig-cap: "Score across 1000 iterations"
+#| fig-cap: "Score across 1000 iterations for different assumed probabilities"
 
 import matplotlib.pyplot as plt
+import numpy as np
+
 plt.rcParams.update({
-    'font.size': 9,           # Base font size
-    'axes.titlesize': 10,     # Title
-    'axes.labelsize': 9,      # X and Y labels
-    'xtick.labelsize': 8,     # X tick labels
-    'ytick.labelsize': 8,     # Y tick labels
-    'legend.fontsize': 8      # Legend
+    'font.size': 9,
+    'axes.titlesize': 10,
+    'axes.labelsize': 9,
+    'xtick.labelsize': 8,
+    'ytick.labelsize': 8,
+    'legend.fontsize': 8
 })
 
-iterations = []
-score = []
+# Read CSV
+iterations_data = {0.25: [], 0.5: [], 0.75: [], 1.0: []}
+scores_data = {0.25: [], 0.5: [], 0.75: [], 1.0: []}
 
 with open('../out/bayesian.csv','r') as f:
     lines = f.readlines()
     lines = lines[1:]
     
 for l in lines:
-    iterations.append(int(l.split(",")[0].strip()))
-    score.append(float(l.split(",")[1].strip()))
+    parts = l.split(",")
+    iteration = int(parts[0].strip())
+    assumed_prob = float(parts[1].strip())
+    score = float(parts[2].strip())
+    
+    iterations_data[assumed_prob].append(iteration)
+    scores_data[assumed_prob].append(score)
 
-plt.figure(figsize=(6, 3))
-plt.hist(score, bins=20, alpha=0.7, edgecolor='black', color='steelblue')
+fig, axes = plt.subplots(2, 2, figsize=(8, 4))
+assumed_probs = [0.25, 0.5, 0.75, 1.0]
+colors = ['steelblue', 'coral', 'seagreen', 'mediumpurple']
 
-# Add mean and median lines
-import numpy as np
-mean_score = np.mean(score)
-median_score = np.median(score)
+best_mean, best_median, best_ap = 0, 0, 0
 
-plt.axvline(mean_score, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_score:.4f}')
-plt.axvline(median_score, color='green', linestyle='--', linewidth=2, label=f'Median: {median_score:.4f}')
+for idx, (assumed_prob, color) in enumerate(zip(assumed_probs, colors)):
+    ax = axes[idx // 2, idx % 2]
+    scores = scores_data[assumed_prob]
+    
+    ax.hist(scores, bins=20, alpha=0.7, edgecolor='black', color=color)
+    
+    # Add mean and median lines
+    mean_score = np.mean(scores)
+    median_score = np.median(scores)
+    if mean_score > best_mean and median_score > best_median:
+        best_mean, best_median, best_ap = mean_score, median_score, assumed_prob
+    ax.axvline(mean_score, color='red', linestyle='--', linewidth=2, label=f'Mean: {mean_score:.4f}')
+    ax.axvline(median_score, color='green', linestyle=':', linewidth=2, label=f'Median: {median_score:.4f}')
+    
+    ax.set_xlabel("Score")
+    ax.set_ylabel("Frequency")
+    ax.set_title(f"Assumed Probability: {assumed_prob}")
+    ax.grid(True, alpha=0.3, axis='y')
+    ax.legend()
 
-plt.xlabel("Score")
-plt.ylabel("Frequency")
-plt.title(f"Distribution of Bayesian Model Scores Across {str(len(iterations))} Iterations")
-plt.grid(True, alpha=0.3, axis='y')
-plt.legend()
 plt.tight_layout()
 plt.show()
 ```
 
-As we can see in @fig-histogram, we have very positive scores, with a mean of `{python} f"{mean_score*100:.2f}%"` and a median of `{python} f"{median_score*100:.2f}%"`.
+We overall have very positive scores, being an assumed probability of `{python} f"{int(best_ap*100)}%"` the best with a mean of `{python} f"{best_mean*100:.2f}%"` and a median of `{python} f"{best_median*100:.2f}%"`.
 
 ## K-means
 
@@ -83,7 +97,7 @@ A critical bug that we had was storing the closest centroid but not the closest 
 
 As we can see in @fig-graph, the graph shows the total distance decreasing when we increase the value for $k$, having more centroids and clearer data. We decided to use the **squared euclidean** metric for its efficiency (since it doesn't need to compute the square root). It was also useful to use the *elbow method*.
 
-The *elbow method*[@elbow] suggests that, if we plot $k$ vs WCSS *(Within-Cluster Sum of Squares)*, there is a point where increasing the value for $k$ doesn't have a meaningful impact, which can lead to **overfitting**. As we can see in @fig-graph, at $k=17$ the distance decreases very slowly, being this a good value for $k$.
+The *elbow method*[@elbow] suggests that, if we plot $k$ vs WCSS *(Within-Cluster Sum of Squares)*, there is a point where increasing the value for $k$ doesn't have a meaningful impact, which can lead to **overfitting**. As we can see in @fig-graph, at $k=5$ the distance decreases very slowly, being this a good value for $k$. It is also important to note that $k=5$ is a *local optimum*.
 
 ```{python}
 #| echo: false

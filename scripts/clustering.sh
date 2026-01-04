@@ -23,7 +23,7 @@ case $# in
 ;;
 esac
 
-seed=123456
+seed=$RANDOM
 
 echo "k:${max_k}, n_restarts:${n_restarts}"
 echo "Starting..."
@@ -31,6 +31,7 @@ echo "k,distance">>${output}
 for k in $(seq 1 ${max_k})
 do
     echo "$k/${max_k}"
-    python3 clustering.py --k $k --distance squared-euclidean --n-restarts ${n_restarts} --seed ${seed} -o distance datasets/unsupervised/blogdata.csv >> ${output}
+    distance=$(uv run clustering.py --k $k --distance squared-euclidean --n-restarts ${n_restarts} --seed ${seed} --quiet datasets/unsupervised/blogdata.csv)
+    echo "${k},${distance}" >> ${output}
 done
 echo "Finished!"
