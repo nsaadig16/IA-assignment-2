@@ -5,7 +5,94 @@ author:
     - Eduard Térmens Botanch
 bibliography: references.bibtex
 biblio-style: ieee
+header-includes:
+    - "\\DeclareUnicodeCharacter{03B1}{\\ensuremath{\\alpha}}"
 ---
+
+## Decision Trees
+
+For this implementation, we created an iterative tree building algorithm using a stack. We also implemented categorical values as subsets.
+
+We implemented **cost-complexity pruning**[@prune] to reduce overfitting. The pruning method compares the error increase from converting a node to a leaf against the `prune_threshold` parameter. We also use the `beta` parameter to require a minimum information gain before making a split. We tested different combinations as shown in @fig-decision-tree. We observed that setting `beta` to 0 gave us the best results.
+
+```{python}
+#| echo: false
+#| label: fig-decision-tree
+#| fig-pos: H
+#| fig-cap: "Mean accuracy by beta prune_threshold and scoref in the iris dataset"
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+plt.rcParams.update({
+    'font.size': 9,
+    'axes.titlesize': 10,
+    'axes.labelsize': 9,
+    'xtick.labelsize': 8,
+    'ytick.labelsize': 8,
+    'legend.fontsize': 8
+})
+
+# Read CSV (supports optional scoref column; defaults to 'gini' if absent)
+data = {}
+with open('../out/decision_tree.csv','r') as f:
+    lines = f.readlines()
+    lines = lines[1:]
+
+for l in lines:
+    parts = l.strip().split(",")
+    if len(parts) == 5:
+        scoref = parts[1].strip()
+        beta = float(parts[2])
+        prune_threshold = float(parts[3])
+        score = float(parts[4])
+    else:
+        scoref = "gini"
+        beta = float(parts[1])
+        prune_threshold = float(parts[2])
+        score = float(parts[3])
+    key = (scoref, beta, prune_threshold)
+    data.setdefault(key, []).append(score)
+
+scorefs = sorted(set(k[0] for k in data.keys()))
+betas = sorted(set(k[1] for k in data.keys()))
+prune_thresholds = sorted(set(k[2] for k in data.keys()))
+
+nrows = len(scorefs)
+fig, axes = plt.subplots(nrows, 1, figsize=(8, 3 * nrows), sharex=True)
+axes = np.atleast_1d(axes)
+
+best_mean, best_scoref, best_beta, best_prune = 0, None, 0, 0
+
+for idx, scoref in enumerate(scorefs):
+    ax = axes[idx]
+    for pt in prune_thresholds:
+        means = []
+        for b in betas:
+            scores = data.get((scoref, b, pt), [])
+            if scores:
+                mean_score = float(np.mean(scores))
+                means.append(mean_score)
+                if mean_score > best_mean:
+                    best_mean, best_scoref, best_beta, best_prune = mean_score, scoref, b, pt
+            else:
+                means.append(np.nan)
+        ax.plot(betas, means, marker='o', label=f'PT={pt}')
+    ax.set_title(f'scoref = {scoref}')
+    ax.set_ylabel('Mean accuracy')
+    ax.grid(True, alpha=0.3)
+    ax.legend(title='prune_threshold')
+
+axes[-1].set_xlabel('beta')
+axes[-1].set_xticks(betas)
+axes[-1].set_xticklabels(betas, rotation=45)
+
+plt.tight_layout()
+plt.show()
+```
+
+The best hyperparameter combination found was score function `{python} f"{best_scoref}"`, $\beta$ = `{python} f"{best_beta}"`, prune threshold = `{python} f"{best_prune}"`, achieving a mean score of `{python} f"{best_mean*100:.2f}%"`.
+
 
 ## Naive Bayes
 
@@ -53,7 +140,7 @@ for l in lines:
     iterations_data[assumed_prob].append(iteration)
     scores_data[assumed_prob].append(score)
 
-fig, axes = plt.subplots(2, 2, figsize=(8, 4))
+fig, axes = plt.subplots(2, 2, figsize=(12, 6))
 assumed_probs = [0.25, 0.5, 0.75, 1.0]
 colors = ['steelblue', 'coral', 'seagreen', 'mediumpurple']
 
@@ -84,6 +171,8 @@ plt.show()
 ```
 
 We overall have very positive scores, being an assumed probability of `{python} f"{int(best_ap*100)}%"` the best with a mean of `{python} f"{best_mean*100:.2f}%"` and a median of `{python} f"{best_median*100:.2f}%"`.
+
+{{< pagebreak >}}
 
 ## K-means
 
@@ -125,3 +214,4 @@ plt.xticks(k, rotation=45)
 plt.show()
 
 ```
+

@@ -327,15 +327,18 @@ def main(args):
     # Train the decision tree using the training data
     dec_tree = dec_tree.fit(train_observations, train_labels)
 
-    # Print the tree structure
-    print("Tree Structure:")
-    dec_tree.tree_.print_tree()
-
     # Predict over the test set
     predicted = dec_tree.predict(test_observations)
+    score = dec_tree.score(test_observations, test_labels)
 
-    # Evaluate these predictions using the accuracy score and print the information
-    print_output(test_labels, predicted, dec_tree.score(test_observations, test_labels))
+    if args.quiet:
+        print(score)
+    else:
+        # Print the tree structure
+        print("Tree Structure:")
+        dec_tree.tree_.print_tree()
+        # Evaluate these predictions using the accuracy score and print the information
+        print_output(test_labels, predicted, score)
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -362,6 +365,9 @@ def parse_args():
         "--test-ratio", type=float, default=0.3, help="Ratio for the test set split."
     )
     parser.add_argument("--seed", type=int, default=123456, help="RNG Seed.")
+    parser.add_argument(
+        "--quiet", action="store_true", help="Only output the score."
+    )
     return parser.parse_args()
 
 
