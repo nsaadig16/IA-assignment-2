@@ -19,7 +19,6 @@ def gini(labels) -> float:
 
     return imp
 
-
 def entropy(labels):
     total = len(labels)
     results = _unique_counts(labels)
@@ -31,8 +30,8 @@ def entropy(labels):
     return imp
 
 class DecisionTreeClassifier:
-    def __init__(self, scoref=gini, beta=0, prune_threshold=0):
-        self.scoref = scoref
+    def __init__(self, scoref="gini", beta=0, prune_threshold=0):
+        self.scoref = gini if scoref == "gini" else entropy
         self.beta = beta
         self.prune_threshold = prune_threshold
 
@@ -61,6 +60,7 @@ class DecisionTreeClassifier:
         stack = [(observations, labels, None, None)]
         obs = observations
         lab = labels
+        root = None
 
         while stack:
             obs, lab, parent, is_true = stack.pop()
@@ -68,7 +68,7 @@ class DecisionTreeClassifier:
             if not obs:
                 node = Node.new_leaf([])
             else:
-                root_imp = self.scoref(labels)
+                root_imp = self.scoref(lab)
 
                 if root_imp == 0:
                     node = Node.new_leaf(lab)
@@ -87,11 +87,48 @@ class DecisionTreeClassifier:
                 else:
                     parent.false_branch = node
         
+        self.tree_ = root
         return root
 
     def _prune_tree(self):
-        """YOUR CODE HERE"""
-        raise NotImplementedError("TODO")
+        def _prune_node(node):
+            if node.is_leaf():
+                return node
+            
+            node.true_branch = _prune_node(node.true_branch)
+            node.false_branch = _prune_node(node.false_branch)
+            
+            combined_labels = []
+            
+            def get_labels(n):
+                if n.is_leaf():
+                    combined_labels.extend([label for label, count in n.results.items() for _ in range(count)])
+                else:
+                    get_labels(n.true_branch)
+                    get_labels(n.false_branch)
+            
+            get_labels(node)
+            
+            pruned_counts = _unique_counts(combined_labels)
+            total = len(combined_labels)
+            pruned_error = total - max(pruned_counts.values()) if pruned_counts else 0
+            
+            def count_errors(n):
+                if n.is_leaf():
+                    counts = n.results
+                    total = sum(counts.values())
+                    return total - max(counts.values()) if counts else 0
+                return count_errors(n.true_branch) + count_errors(n.false_branch)
+            
+            unpruned_error = count_errors(node)
+            
+            if (pruned_error - unpruned_error) <= self.prune_threshold:
+                return Node.new_leaf(combined_labels)
+            
+            return node
+        
+        if self.tree_ is not None:
+            self.tree_ = _prune_node(self.tree_)
 
     def _get_best_query(self, observations, labels):
         best_query, best_goodness, best_T, best_F = None, 0, None, None
@@ -127,7 +164,7 @@ class Node:
     false_branch: Optional[Node]
 
     def is_leaf(self):
-        return self.true_branch is None
+        return self.column is None
 
     @classmethod
     def new_node(cls, column, value, true_branch, false_branch):
@@ -270,7 +307,7 @@ def main(args):
     rng = Random(args.seed)
 
     # Load the dataset
-    dataset = read_csv(args.dataset)
+    dataset = read_csv(args.dataset, skip_headers=True)
     observations, labels = split_observations_and_labels(dataset)
 
     # Split the dataset into training and test sets
