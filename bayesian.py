@@ -20,7 +20,7 @@ def tokenize_sms(message : str):
     return tokens + features
 
 class MultinomialNaiveBayesClassifier:
-    def __init__(self, assumed_probability=1, weight=1, threshold=2):
+    def __init__(self, assumed_probability=1, weight=1, threshold=1):
         self.assumed_probability = assumed_probability
         self.weight = weight
         self.threshold = threshold
