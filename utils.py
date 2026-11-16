@@ -73,13 +73,13 @@ def print_output(test_labels, predicted, score):
     table.add_column("Wrong", justify="right", style="bright_red")
 
     labels = set(test_labels)
-    total = {label : 0 for label in labels}
-    correct = {label : 0 for label in labels}
+    total = {label: 0 for label in labels}
+    correct = {label: 0 for label in labels}
 
-    for expected, actual in zip(test_labels, predicted):
-        if expected == actual:
-            correct[actual] += 1
-        total[actual] += 1 
+    for expected, predicted_label in zip(test_labels, predicted):
+        total[expected] += 1
+        if expected == predicted_label:
+            correct[expected] += 1
     
     for label in total.keys():
         total_l = total[label]
